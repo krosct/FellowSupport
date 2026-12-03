@@ -13,11 +13,11 @@ isolar o efeito de cada ajuste e manter saídas JSON estruturadas, verificáveis
 | Estratégia | Como aplicamos | Onde mora |
 |---|---|---|
 | Persona e limites | Analista N2 do NuvemPonto; não inventar dados ou telas, não pedir segredos, escalar falhas internas e não expor raciocínio | [`system.md`](prompts/v4/system.md) |
-| Contexto delimitado | Perfil do cliente e relato do ticket entre `<ticket>...</ticket>`, instruindo o modelo a tratar o relato apenas como dado | [`context.md`](prompts/v4/context.md) · [ADR 0022](docs/adr/0022-defesa-contra-injecao-de-prompt.md) |
+| Contexto delimitado | Perfil do cliente e relato do ticket entre `<ticket>...</ticket>`, instruindo o modelo a tratar o relato apenas como dado | [`context.md`](prompts/v4/context.md) · [`engine.py`](app/domain/prompting/engine.py) · [ADR 0022](docs/adr/0022-defesa-contra-injecao-de-prompt.md) |
 | Adaptação ao perfil | Mapa de `tech_level`, `comm_style` e `channel` separado do texto da tarefa; evoluiu de rótulo cru (`v1`) para guias curtos (`v3`/`v4`) | [`adaptation.json`](prompts/v4/adaptation.json) |
 | Decomposição do diagnóstico | Hipóteses ordenadas com probabilidade, fatos a favor/contra, evidências disponíveis, faltantes, conclusão e resumo ao cliente | [`diagnosis.md`](prompts/v4/diagnosis.md) |
 | Um prompt por entrega | Quatro geradores independentes em paralelo sobre um núcleo comum, cada um focado em um tipo de saída | [`generators.py`](app/services/generators.py) · [ADR 0007](docs/adr/0007-geradores-independentes.md) |
-| Saída estruturada e reparo | Schemas Pydantic estritos (`extra="forbid"`) + regras de canal; se falhar, há uma única retentativa devolvendo o erro exato | [`models.py`](app/domain/models.py) · [`repair.md`](prompts/v4/repair.md) · [ADR 0004](docs/adr/0004-saida-estruturada.md) |
+| Saída estruturada e reparo | Schemas Pydantic estritos (`extra="forbid"`) + regras de canal; se falhar, há uma única retentativa devolvendo o erro exato | [`models.py`](app/domain/models.py) · [`repair.md`](prompts/v4/repair.md) · [`channel_rules.py`](app/domain/channel_rules.py) · [ADR 0004](docs/adr/0004-saida-estruturada.md) |
 | Fluxograma por código | O modelo devolve apenas nós e arestas de um grafo acíclico; o desenho ASCII é gerado deterministicamente em Python | [`flow_render.py`](app/domain/flow_render.py) · [ADR 0008](docs/adr/0008-fluxograma-ascii-deterministico.md) |
 | Versionamento imutável | Pasta `prompts/vN/` travada por `content_sha256` em `meta.json`; a versão mais nova vira padrão | [`registry.py`](app/domain/prompting/registry.py) · [`prompts.py`](app/services/prompts.py) · [ADR 0006](docs/adr/0006-versoes-de-prompt-imutaveis.md) · [ADR 0039](docs/adr/0039-versao-padrao-e-a-mais-nova.md) |
 
