@@ -34,7 +34,7 @@ Os dois candidatos são modelos de raciocínio: parte de `max_tokens` é gasta "
 - **Prós**: Mesmo tipo de modelo e mesma gratuidade; gastou menos raciocínio que o outro candidato no mesmo ticket complexo (6826 tokens, contra 8000 do outro, que bateu no limite).
 - **Contras**: Medido na seleção inicial uma única vez no ticket complexo e também foi cortado com raciocínio ligado; sem evidência inicial suficiente para substituir o padrão global.
 - **Custo**: Zero em dinheiro.
-- **Risco**: Alto como padrão único sem desligar raciocínio (tratado no ADR 0027 e no ADR 0032).
+- **Risco**: Alto como padrão único sem desligar raciocínio (tratado no ADR 0027).
 
 ### Limitar o raciocínio com `reasoning.effort=low`
 
