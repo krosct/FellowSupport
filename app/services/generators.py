@@ -58,9 +58,6 @@ from app.services.clock import Clock, system_clock
 
 logger = logging.getLogger("fellowsupport.generators")
 
-# Número máximo de chamadas ao LLM por geração: a original e uma de reparo (ADR 0004).
-MAX_ATTEMPTS = 2
-
 
 @dataclass(frozen=True)
 class GenerationConfig:

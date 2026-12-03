@@ -376,8 +376,6 @@ class FlowSummary(_StrictModel):
         return self
 
 
-# --- Registro de execução (contrato em docs/planejamento/01-arquitetura.md) -------------------------
-
 # Versão do formato do arquivo salvo: permite evoluir o JSON sem quebrar execuções antigas.
 RUN_SCHEMA_VERSION = 1
 
