@@ -11,8 +11,10 @@ export default function EvaluationView({ title, evaluation, rubric }) {
       <ul className="evaluation-list">
         {rubric.criteria.map((criterion) => (
           <li key={criterion.key}>
-            <span className="summary-label">{criterion.label}</span>
-            <Badge kind="ok">{evaluation[criterion.key].score}</Badge>
+            <span className="evaluation-head">
+              <Badge kind="ok">{evaluation[criterion.key].score}</Badge>
+              <span className="summary-label">{criterion.label}</span>
+            </span>
             <span className="evaluation-why">{evaluation[criterion.key].justification}</span>
           </li>
         ))}
