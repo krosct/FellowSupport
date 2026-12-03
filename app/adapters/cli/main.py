@@ -138,8 +138,8 @@ class _Parser(argparse.ArgumentParser):
 
 def _add_json(parser: argparse.ArgumentParser, *, suppress_default: bool = False) -> None:
     """Acrescenta ``--json`` (imprime o resultado estruturado em JSON)."""
-    kwargs: dict[str, object] = {"default": argparse.SUPPRESS} if suppress_default else {}
-    parser.add_argument("--json", action="store_true", help="saída em JSON", **kwargs)
+    default = argparse.SUPPRESS if suppress_default else False
+    parser.add_argument("--json", action="store_true", default=default, help="saída em JSON")
 
 
 def _add_confirm_replace(parser: argparse.ArgumentParser) -> None:
@@ -153,14 +153,14 @@ def _add_confirm_replace(parser: argparse.ArgumentParser) -> None:
 def _add_page(parser: argparse.ArgumentParser, noun: str, *, suppress_default: bool = False) -> None:
     """Acrescenta ``--page`` e ``--limit``; os tamanhos aceitos são os do domínio (``PAGE_SIZES``)."""
     page_default = argparse.SUPPRESS if suppress_default else 1
-    limit_kwargs: dict[str, object] = {"default": argparse.SUPPRESS} if suppress_default else {}
+    limit_default = argparse.SUPPRESS if suppress_default else None
     parser.add_argument("--page", type=int, default=page_default, metavar="N", help="número da página (padrão 1)")
     parser.add_argument(
         "--limit",
         type=int,
+        default=limit_default,
         metavar="N",
         help=f"{noun} por página (tamanhos aceitos: {', '.join(map(str, PAGE_SIZES))})",
-        **limit_kwargs,
     )
 
 
