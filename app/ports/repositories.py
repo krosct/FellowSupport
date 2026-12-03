@@ -20,7 +20,7 @@ class ProfileRepo(Protocol):
         """Todos os perfis, na ordem do catálogo."""
         ...
 
-    def get(self, profile_id: str) -> CustomerProfile:
+    def get(self, profile_id: str, /) -> CustomerProfile:
         """Perfil pelo id. Levanta ``NotFound`` se não existir."""
         ...
 
@@ -28,15 +28,15 @@ class ProfileRepo(Protocol):
 class ProfileStore(ProfileRepo, Protocol):
     """Catálogo de perfis editável: além de ler, cria, edita e remove (ADR 0037)."""
 
-    def add(self, profile: CustomerProfile) -> CustomerProfile:
+    def add(self, profile: CustomerProfile, /) -> CustomerProfile:
         """Grava um perfil novo no fim. Levanta ``ValidationFailed`` se o id já existir ou o limite estourar."""
         ...
 
-    def update(self, profile: CustomerProfile) -> CustomerProfile:
+    def update(self, profile: CustomerProfile, /) -> CustomerProfile:
         """Troca o perfil de mesmo id. Levanta ``NotFound`` se não existir."""
         ...
 
-    def remove(self, profile_id: str) -> CustomerProfile:
+    def remove(self, profile_id: str, /) -> CustomerProfile:
         """Remove e devolve o perfil. Levanta ``NotFound`` se não existir."""
         ...
 
@@ -48,7 +48,7 @@ class TicketRepo(Protocol):
         """Todos os tickets, na ordem do catálogo."""
         ...
 
-    def get(self, ticket_id: str) -> Ticket:
+    def get(self, ticket_id: str, /) -> Ticket:
         """Ticket pelo id. Levanta ``NotFound`` se não existir."""
         ...
 
@@ -56,15 +56,15 @@ class TicketRepo(Protocol):
 class TicketStore(TicketRepo, Protocol):
     """Catálogo de tickets editável: além de ler, cria, edita e remove (ADR 0037)."""
 
-    def add(self, ticket: Ticket) -> Ticket:
+    def add(self, ticket: Ticket, /) -> Ticket:
         """Grava um ticket novo no fim. Levanta ``ValidationFailed`` se o id já existir ou o limite estourar."""
         ...
 
-    def update(self, ticket: Ticket) -> Ticket:
+    def update(self, ticket: Ticket, /) -> Ticket:
         """Troca título e texto do ticket de mesmo id. Levanta ``NotFound`` se não existir."""
         ...
 
-    def remove(self, ticket_id: str) -> Ticket:
+    def remove(self, ticket_id: str, /) -> Ticket:
         """Remove e devolve o ticket. Levanta ``NotFound`` se não existir."""
         ...
 
