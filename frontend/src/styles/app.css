@@ -220,6 +220,12 @@ body {
   letter-spacing: 0.02em;
 }
 
+.brand-mark svg {
+  width: 1.45rem;
+  height: 1.45rem;
+  display: block;
+}
+
 /* Layout principal: conteúdo + resumo lateral */
 .layout {
   display: grid;
