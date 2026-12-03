@@ -11,7 +11,7 @@ import ComparisonDetail from "../components/ComparisonDetail.jsx";
 import Pagination from "../components/Pagination.jsx";
 
 // Filtros vazios: o estado inicial e o resultado de "Limpar".
-const NO_FILTERS = { customer_id: "", ticket_id: "", content_type: "", prompt_version: "", status: "", cache_key: "" };
+const NO_FILTERS = { customer_id: "", ticket_id: "", content_type: "", prompt_version: "", status: "" };
 
 // Visões do Histórico (rótulos de interface; o valor é o `view` da rota).
 const VIEWS = [

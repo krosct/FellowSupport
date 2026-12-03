@@ -4,9 +4,9 @@ import { labelOf } from "../lib/labels.js";
 import { hashFor } from "../lib/routes.js";
 
 /**
- * Dados da execução: cliente, ticket, tipo de conteúdo, versão do prompt, modelo, latência, a chave de cache (copiada
- * no filtro do Histórico, lista as execuções equivalentes) e onde o JSON foi salvo. Num acerto de
- * cache mostra o selo "Cache" com a latência (no lugar do selo de latência comum) e leva à execução de origem.
+ * Dados da execução: cliente, ticket, tipo de conteúdo, versão do prompt, modelo, latência, a chave de cache (usada
+ * via CLI ou API para listar execuções equivalentes) e onde o JSON foi salvo. Num acerto de cache mostra o selo
+ * "Cache" com a latência (no lugar do selo de latência comum) e leva à execução de origem.
  */
 export default function RunInfo({ run, savedPath, contentTypes }) {
   return (
