@@ -1,7 +1,7 @@
 {
   "version": "v4",
   "based_on": "v3",
-  "description": "Penúltimo ajuste fino: separação de componentes/credenciais distintos, formatação por parágrafos em e-mail vs concisão em chat, proceed_note curto e evidence_against/when_to_escalate estritos.",
+  "description": "Separação de componentes/credenciais distintos, formatação por parágrafos em e-mail vs concisão em chat, proceed_note curto e evidence_against/when_to_escalate estritos.",
   "created": "2026-11-23",
   "changes": [
     {
