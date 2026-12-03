@@ -26,7 +26,12 @@ from app.services.generators import GenerationConfig, GenerationContext
 
 @dataclass(frozen=True)
 class Container:
-    """Dependências já ligadas, entregues às camadas de entrada."""
+    """Dependências já ligadas, entregues às camadas de entrada.
+
+    Os campos são só o que API e CLI usam diretamente. Três portas ficam embutidas nos serviços, de propósito:
+    ``LLMClient`` e ``CacheStore`` dentro de ``generation``, e ``EventLog`` dentro de ``generation`` e
+    ``comparison``. Assim as entradas só chegam a elas pelos serviços, sem pular a regra de negócio.
+    """
 
     settings: Settings
     profiles: ProfileStore
