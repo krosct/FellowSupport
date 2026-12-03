@@ -129,31 +129,31 @@ jobs:
         with:
           host: ${{ secrets.DEPLOY_HOST }}
           user: ${{ secrets.DEPLOY_USER }}
-          port: ${{ secrets.DEPLOY_PORT || vars.DEPLOY_PORT || '22' }}
+          port: ${{ secrets.DEPLOY_PORT || '22' }}
           ssh-key: ${{ secrets.DEPLOY_SSH_KEY }}
           known-hosts: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-          path: ${{ secrets.DEPLOY_PATH || vars.DEPLOY_PATH }}
-          domain: ${{ secrets.DEPLOY_SITE_ADDRESS || vars.DEPLOY_SITE_ADDRESS }}
+          path: ${{ secrets.DEPLOY_PATH }}
+          domain: ${{ secrets.DEPLOY_SITE_ADDRESS }}
           origin-cert: ${{ secrets.DEPLOY_ORIGIN_CERT }}
           origin-key: ${{ secrets.DEPLOY_ORIGIN_KEY }}
-          preserve: ${{ secrets.DEPLOY_PRESERVE || vars.DEPLOY_PRESERVE }}
-          # Configurações do app (.env no servidor), cada uma vinda de secret ou variable DEPLOY_<CHAVE>.
+          preserve: ${{ secrets.DEPLOY_PRESERVE }}
+          # Configurações do app (.env no servidor), cada uma vinda do secret DEPLOY_<CHAVE>.
           # Se vazia/não definida, é removida do .env do servidor e o app usa o padrão do Settings.
           env: |
             ADMIN_API_KEY=${{ secrets.DEPLOY_ADMIN_API_KEY }}
             OPENROUTER_API_KEY=${{ secrets.DEPLOY_OPENROUTER_API_KEY }}
-            LLM_PROVIDER=${{ secrets.DEPLOY_LLM_PROVIDER || vars.DEPLOY_LLM_PROVIDER }}
-            LLM_BASE_URL=${{ secrets.DEPLOY_LLM_BASE_URL || vars.DEPLOY_LLM_BASE_URL }}
-            LLM_MODEL=${{ secrets.DEPLOY_LLM_MODEL || vars.DEPLOY_LLM_MODEL }}
-            LLM_TEMPERATURE=${{ secrets.DEPLOY_LLM_TEMPERATURE || vars.DEPLOY_LLM_TEMPERATURE }}
-            LLM_MAX_TOKENS=${{ secrets.DEPLOY_LLM_MAX_TOKENS || vars.DEPLOY_LLM_MAX_TOKENS }}
-            LLM_TIMEOUT_S=${{ secrets.DEPLOY_LLM_TIMEOUT_S || vars.DEPLOY_LLM_TIMEOUT_S }}
-            LLM_MAX_RETRIES=${{ secrets.DEPLOY_LLM_MAX_RETRIES || vars.DEPLOY_LLM_MAX_RETRIES }}
-            LLM_STRUCTURED_MODE=${{ secrets.DEPLOY_LLM_STRUCTURED_MODE || vars.DEPLOY_LLM_STRUCTURED_MODE }}
-            LLM_REASONING=${{ secrets.DEPLOY_LLM_REASONING || vars.DEPLOY_LLM_REASONING }}
-            SAVE_PROMPT_MESSAGES=${{ secrets.DEPLOY_SAVE_PROMPT_MESSAGES || vars.DEPLOY_SAVE_PROMPT_MESSAGES }}
-            MAX_TICKET_CHARS=${{ secrets.DEPLOY_MAX_TICKET_CHARS || vars.DEPLOY_MAX_TICKET_CHARS }}
-            APP_TIMEZONE=${{ secrets.DEPLOY_APP_TIMEZONE || vars.DEPLOY_APP_TIMEZONE }}
-            RATE_LIMIT_PER_MIN=${{ secrets.DEPLOY_RATE_LIMIT_PER_MIN || vars.DEPLOY_RATE_LIMIT_PER_MIN }}
-            LOG_LEVEL=${{ secrets.DEPLOY_LOG_LEVEL || vars.DEPLOY_LOG_LEVEL }}
-            LOG_FILE=${{ secrets.DEPLOY_LOG_FILE || vars.DEPLOY_LOG_FILE }}
+            LLM_PROVIDER=${{ secrets.DEPLOY_LLM_PROVIDER }}
+            LLM_BASE_URL=${{ secrets.DEPLOY_LLM_BASE_URL }}
+            LLM_MODEL=${{ secrets.DEPLOY_LLM_MODEL }}
+            LLM_TEMPERATURE=${{ secrets.DEPLOY_LLM_TEMPERATURE }}
+            LLM_MAX_TOKENS=${{ secrets.DEPLOY_LLM_MAX_TOKENS }}
+            LLM_TIMEOUT_S=${{ secrets.DEPLOY_LLM_TIMEOUT_S }}
+            LLM_MAX_RETRIES=${{ secrets.DEPLOY_LLM_MAX_RETRIES }}
+            LLM_STRUCTURED_MODE=${{ secrets.DEPLOY_LLM_STRUCTURED_MODE }}
+            LLM_REASONING=${{ secrets.DEPLOY_LLM_REASONING }}
+            SAVE_PROMPT_MESSAGES=${{ secrets.DEPLOY_SAVE_PROMPT_MESSAGES }}
+            MAX_TICKET_CHARS=${{ secrets.DEPLOY_MAX_TICKET_CHARS }}
+            APP_TIMEZONE=${{ secrets.DEPLOY_APP_TIMEZONE }}
+            RATE_LIMIT_PER_MIN=${{ secrets.DEPLOY_RATE_LIMIT_PER_MIN }}
+            LOG_LEVEL=${{ secrets.DEPLOY_LOG_LEVEL }}
+            LOG_FILE=${{ secrets.DEPLOY_LOG_FILE }}
