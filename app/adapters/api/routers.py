@@ -13,17 +13,11 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 
 from app.adapters.api.dto import (
     ComparisonOut,
-    ComparisonSummaryOut,
-    GenerateAllOut,
     GenerateIn,
     GenerateOut,
-    MetaOut,
     ProfileIn,
     PromptCreateIn,
-    PromptDetailOut,
-    PromptVersionOut,
     RunDetailOut,
-    RunSummaryOut,
     SaveComparisonIn,
     TicketIn,
 )
@@ -50,17 +44,24 @@ from app.services.catalog import (
 )
 from app.services.comparison import (
     DEFAULT_COMPARISONS_LIMIT,
+    ComparisonSummary,
     find_saved_comparison,
     get_comparison,
     list_comparisons,
     save_comparison,
     summarize_comparison,
 )
-from app.services.generators import GenerationContext, generate, generate_all
-from app.services.history import DEFAULT_HISTORY_LIMIT, HistoryFilters, get_run, list_runs, summarize_run
-from app.services.meta import build_meta
-from app.services.meta import list_prompt_versions as list_prompt_version_infos
-from app.services.prompts import create_prompt, delete_prompt, get_prompt
+from app.services.generators import BatchSummary, GenerationContext, generate, generate_all
+from app.services.history import DEFAULT_HISTORY_LIMIT, HistoryFilters, RunSummary, get_run, list_runs, summarize_run
+from app.services.meta import AppMeta, build_meta
+from app.services.prompts import (
+    PromptVersionDetail,
+    PromptVersionInfo,
+    create_prompt,
+    delete_prompt,
+    get_prompt,
+)
+from app.services.prompts import list_prompt_versions as list_prompt_version_infos
 
 # Cabeçalho com o total de itens das listagens paginadas (``/api/runs`` e ``/api/comparisons``).
 TOTAL_COUNT_HEADER = "X-Total-Count"
@@ -113,8 +114,8 @@ def healthz() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@api_router.get("/meta", response_model=MetaOut, tags=["metadados"])
-def meta(container: ContainerDep) -> MetaOut:
+@api_router.get("/meta", response_model=AppMeta, tags=["metadados"])
+def meta(container: ContainerDep) -> AppMeta:
     """Enums, tipos de conteúdo, rubrica, versão padrão e limites: a fonte única de rótulos do site e da CLI.
 
     Expõe apenas dados públicos: provedor e modelo, nunca a chave nem a URL do provedor.
@@ -184,8 +185,8 @@ def remove_ticket(ticket_id: str, container: ContainerDep) -> Ticket:
     return delete_ticket(container.tickets, ticket_id)
 
 
-@api_router.get("/prompt-versions", response_model=list[PromptVersionOut], tags=["prompts"])
-def list_prompt_versions(container: ContainerDep) -> list[PromptVersionOut]:
+@api_router.get("/prompt-versions", response_model=list[PromptVersionInfo], tags=["prompts"])
+def list_prompt_versions(container: ContainerDep) -> list[PromptVersionInfo]:
     """Versões de prompt disponíveis, com o conteúdo do ``meta.json`` (mudanças, motivo e hash)."""
     return list_prompt_version_infos(container.prompts)
 
@@ -195,14 +196,16 @@ def _to_prompt_changes(items: list) -> list[PromptChange]:
     return [PromptChange.model_construct(what=i.what, why=i.why, expected_effect=i.expected_effect) for i in items]
 
 
-@api_router.get("/prompts/{version}", response_model=PromptDetailOut, tags=["prompts"])
-def get_prompt_detail(version: str, container: ContainerDep) -> PromptDetailOut:
+@api_router.get("/prompts/{version}", response_model=PromptVersionDetail, tags=["prompts"])
+def get_prompt_detail(version: str, container: ContainerDep) -> PromptVersionDetail:
     """Metadados e todos os arquivos de uma versão de prompt. Versão inexistente responde 404."""
     return get_prompt(container.prompts, version)
 
 
-@api_router.post("/prompts", response_model=PromptDetailOut, status_code=201, tags=["prompts"], dependencies=ADMIN_ONLY)
-def post_prompt(body: PromptCreateIn, container: ContainerDep) -> PromptDetailOut:
+@api_router.post(
+    "/prompts", response_model=PromptVersionDetail, status_code=201, tags=["prompts"], dependencies=ADMIN_ONLY
+)
+def post_prompt(body: PromptCreateIn, container: ContainerDep) -> PromptVersionDetail:
     """Cria uma versão de prompt derivada de ``based_on``, calcula o hash e grava os arquivos."""
     return create_prompt(
         container.prompt_store,
@@ -215,16 +218,14 @@ def post_prompt(body: PromptCreateIn, container: ContainerDep) -> PromptDetailOu
     )
 
 
-@api_router.delete("/prompts/{version}", response_model=PromptVersionOut, tags=["prompts"], dependencies=ADMIN_ONLY)
-def remove_prompt(version: str, container: ContainerDep) -> PromptVersionOut:
+@api_router.delete("/prompts/{version}", response_model=PromptVersionInfo, tags=["prompts"], dependencies=ADMIN_ONLY)
+def remove_prompt(version: str, container: ContainerDep) -> PromptVersionInfo:
     """Remove a pasta e os arquivos de uma versão derivada. A versão base ``v1`` responde 422."""
     return delete_prompt(container.prompt_store, container.prompts, version)
 
 
-@api_router.post(
-    "/generate", response_model=GenerateOut | GenerateAllOut, tags=["geração"], dependencies=LLM_CALL_LIMIT
-)
-def generate_content(body: GenerateIn, request: Request, container: ContainerDep) -> GenerateOut | GenerateAllOut:
+@api_router.post("/generate", response_model=GenerateOut | BatchSummary, tags=["geração"], dependencies=LLM_CALL_LIMIT)
+def generate_content(body: GenerateIn, request: Request, container: ContainerDep) -> GenerateOut | BatchSummary:
     """Gera um conteúdo (ou os quatro, com ``content_type: "all"``) e devolve a execução salva e o caminho do JSON.
 
     No modo ``all`` a resposta traz um item por tipo e a falha de um tipo não afeta os outros. Só se **todos**
@@ -263,7 +264,7 @@ def generate_content(body: GenerateIn, request: Request, container: ContainerDep
     return GenerateOut(saved_path=result.saved_path, run=result.record)
 
 
-@api_router.get("/runs", response_model=list[RunSummaryOut], tags=["histórico"])
+@api_router.get("/runs", response_model=list[RunSummary], tags=["histórico"])
 def list_history(
     container: ContainerDep,
     response: Response,
@@ -275,7 +276,7 @@ def list_history(
     cache_key: str | None = None,
     limit: int = DEFAULT_HISTORY_LIMIT,
     offset: int = 0,
-) -> list[RunSummaryOut]:
+) -> list[RunSummary]:
     """Uma página do histórico de execuções, da mais recente para a mais antiga, com filtros opcionais.
 
     ``limit`` e ``offset`` escolhem a página; o total que casa com os filtros vai no cabeçalho ``X-Total-Count``.
@@ -323,10 +324,10 @@ def post_comparison(body: SaveComparisonIn, container: ContainerDep) -> Comparis
     return _comparison_out(stored)
 
 
-@api_router.get("/comparisons", response_model=list[ComparisonSummaryOut], tags=["comparação"])
+@api_router.get("/comparisons", response_model=list[ComparisonSummary], tags=["comparação"])
 def list_saved_comparisons(
     container: ContainerDep, response: Response, limit: int = DEFAULT_COMPARISONS_LIMIT, offset: int = 0
-) -> list[ComparisonSummaryOut]:
+) -> list[ComparisonSummary]:
     """Uma página das comparações salvas, da mais recente para a mais antiga, com o total em ``X-Total-Count``.
 
     Limite fora de 1 a 500 ou ``offset`` negativo respondem 422.

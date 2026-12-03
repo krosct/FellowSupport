@@ -19,9 +19,9 @@ isolar o efeito de cada ajuste e manter saídas JSON estruturadas, verificáveis
 | Um prompt por entrega | Quatro geradores independentes em paralelo sobre um núcleo comum, cada um focado em um tipo de saída | [`generators.py`](app/services/generators.py) · [ADR 0007](docs/adr/0007-geradores-independentes.md) |
 | Saída estruturada e reparo | Schemas Pydantic estritos (`extra="forbid"`) + regras de canal; se falhar, há uma única retentativa devolvendo o erro exato | [`models.py`](app/domain/models.py) · [`repair.md`](prompts/v4/repair.md) · [ADR 0004](docs/adr/0004-saida-estruturada.md) |
 | Fluxograma por código | O modelo devolve apenas nós e arestas de um grafo acíclico; o desenho ASCII é gerado deterministicamente em Python | [`flow_render.py`](app/domain/flow_render.py) · [ADR 0008](docs/adr/0008-fluxograma-ascii-deterministico.md) |
-| Versionamento imutável | Pasta `prompts/vN/` travada por `content_sha256` em `meta.json`; a versão mais nova vira padrão | [`registry.py`](app/domain/prompting/registry.py) · [ADR 0006](docs/adr/0006-versoes-de-prompt-imutaveis.md) · [ADR 0039](docs/adr/0039-versao-padrao-e-a-mais-nova.md) |
+| Versionamento imutável | Pasta `prompts/vN/` travada por `content_sha256` em `meta.json`; a versão mais nova vira padrão | [`registry.py`](app/domain/prompting/registry.py) · [`prompts.py`](app/services/prompts.py) · [ADR 0006](docs/adr/0006-versoes-de-prompt-imutaveis.md) · [ADR 0039](docs/adr/0039-versao-padrao-e-a-mais-nova.md) |
 
-**Motor e fonte única de limites.** O [`PromptBuilder`](app/domain/prompting/engine.py) lê um snapshot da versão e
+**Motor e fonte única de limites.** O [`PromptBuilder`](app/services/prompts.py) lê um snapshot da versão e
 renderiza `[system, user]` com `string.Template` em passada única, evitando que `$` no ticket seja reinterpretado.
 Os limites dos schemas vivem em [`models.py`](app/domain/models.py) e entram nos templates como variáveis: `diagnosis`
 (2 a 3 hipóteses e até 3 faltantes), `resolution_steps` (2 a 6 passos), `clarifying_questions` (2 a 4 perguntas) e

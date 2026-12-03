@@ -17,8 +17,8 @@ from app.domain.models import (
     STEPS_MIN,
     ContentType,
 )
-from app.domain.prompting.engine import ADAPTATION_FILE, PromptBuilder
-from app.domain.prompting.registry import PromptRegistry
+from app.domain.prompting.engine import ADAPTATION_FILE
+from app.services.prompts import PromptBuilder, PromptRegistry
 
 PROMPTS = BASE_DIR / "prompts"
 CATALOG = BASE_DIR / "catalog"

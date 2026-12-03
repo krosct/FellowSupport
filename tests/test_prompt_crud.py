@@ -13,8 +13,8 @@ from app.adapters.storage.prompt_files import FilePromptStore
 from app.config import BASE_DIR, Settings
 from app.container import build_container
 from app.domain.errors import NotFound, ValidationFailed
-from app.domain.prompting.registry import PromptChange, PromptRegistry, compute_content_sha256, next_version_name
-from app.services.prompts import create_prompt, delete_prompt, get_prompt
+from app.domain.prompting.registry import PromptChange, compute_content_sha256, next_version_name
+from app.services.prompts import PromptRegistry, create_prompt, delete_prompt, get_prompt
 from tests.support import cli
 
 

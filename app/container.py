@@ -16,12 +16,11 @@ from app.adapters.storage.json_files import (
 )
 from app.adapters.storage.prompt_files import FilePromptStore
 from app.config import Settings, get_settings
-from app.domain.prompting.engine import PromptBuilder
-from app.domain.prompting.registry import PromptRegistry
 from app.ports.llm import LLMClient
 from app.ports.repositories import ComparisonRepo, EditablePromptStore, ProfileStore, RunRepo, TicketStore
 from app.services.comparison import ComparisonContext
 from app.services.generators import GenerationConfig, GenerationContext
+from app.services.prompts import PromptBuilder, PromptRegistry
 
 
 @dataclass(frozen=True)

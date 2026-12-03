@@ -16,8 +16,9 @@ from app.domain.models import (
     CustomerProfile,
     TechLevel,
 )
-from app.domain.prompting.engine import MAX_REPAIR_ECHO_CHARS, PromptBuilder
-from app.domain.prompting.registry import PromptRegistry, compute_content_sha256
+from app.domain.prompting.engine import MAX_REPAIR_ECHO_CHARS
+from app.domain.prompting.registry import compute_content_sha256
+from app.services.prompts import PromptBuilder, PromptRegistry
 
 ADAPTATION = {
     "tech_level": {"leigo": "pessoa leiga", "intermediário": "intermediário", "avançado": "avançado"},

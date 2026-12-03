@@ -1,38 +1,210 @@
-"""CRUD de versões de prompt (leitura detalhada, criação a partir de versão-base e remoção).
+"""Versões de prompt: registro (leitura e integridade), montagem das mensagens e CRUD (leitura detalhada, criação a
+partir de versão-base e remoção).
 
 Toda criação recalcula o ``content_sha256`` determinístico e grava os arquivos e a pasta da versão via
 ``EditablePromptStore``. Versões são imutáveis (ADR 0006): não há edição in-place. A versão base ``v1`` não pode ser
 removida e toda versão criada exige uma versão-base (``based_on``) existente.
 """
 
+import json
 import threading
 from collections.abc import Mapping, Sequence
 from zoneinfo import ZoneInfo
 
-from app.domain.errors import ValidationFailed
-from app.domain.prompting.engine import validate_prompt_files
+from pydantic import ValidationError
+
+from app.domain.channel_rules import channel_format_instruction
+from app.domain.errors import NotFound, ValidationFailed
+from app.domain.models import PRODUCT_DESCRIPTION, PRODUCT_NAME, ContentType, CustomerProfile
+from app.domain.prompting.engine import (
+    ADAPTATION_DIMENSIONS,
+    ADAPTATION_FILE,
+    CONTEXT_FILE,
+    MAX_REPAIR_ECHO_CHARS,
+    REPAIR_FILE,
+    SYSTEM_FILE,
+    TYPE_VARIABLES,
+    neutralize_delimiters,
+    render_template,
+    type_prompt_file,
+    validate_adaptation_payload,
+    validate_prompt_files,
+)
 from app.domain.prompting.registry import (
     BASE_PROMPT_VERSION,
     PROMPT_CHANGE_FIELD_MAX_CHARS,
     PROMPT_DESCRIPTION_MAX_CHARS,
     PromptChange,
     PromptDetail,
-    PromptRegistry,
     PromptVersion,
     compute_content_sha256,
     next_version_name,
+    version_key,
 )
-from app.ports.repositories import EditablePromptStore
+from app.ports.llm import ChatMessage
+from app.ports.repositories import EditablePromptStore, PromptStore
 from app.services.clock import Clock, system_clock
-from app.services.meta import PromptVersionInfo, list_prompt_versions
 
 _CREATE_LOCK = threading.Lock()
 
 
-class PromptVersionDetail(PromptVersionInfo):
+class PromptVersionInfo(PromptVersion):
+    """Versão de prompt (conteúdo do ``meta.json``) com a marca de versão padrão."""
+
+    is_default: bool
+
+
+class PromptRegistry:
+    """Acesso às versões de prompt e à verificação de integridade."""
+
+    def __init__(self, store: PromptStore) -> None:
+        self._store = store
+
+    def versions(self) -> list[PromptVersion]:
+        """Todas as versões, da mais antiga para a mais nova."""
+        names = sorted(self._store.list_versions(), key=version_key)
+        return [self.get(name) for name in names]
+
+    def latest(self) -> PromptVersion:
+        """A versão mais nova, sempre a padrão (quem não pede versão recebe esta). ``NotFound`` se não houver."""
+        versions = self.versions()
+        if not versions:
+            raise NotFound("nenhuma versão de prompt encontrada")
+        return versions[-1]
+
+    def get(self, version: str) -> PromptVersion:
+        """Metadados da versão. ``NotFound`` se não existir; ``ValidationFailed`` se o ``meta.json`` for inválido."""
+        # Lê e valida o meta.json confirmando que a versão declarada bate com a pasta.
+        raw = self._store.read_meta(version)
+        try:
+            meta = PromptVersion.model_validate(raw)
+        except ValidationError as exc:
+            raise ValidationFailed(f"meta.json inválido em {version}: {exc}") from exc
+        if meta.version != version:
+            raise ValidationFailed(f"meta.json de {version} declara a versão {meta.version}")
+        return meta
+
+    def read(self, version: str, filename: str) -> str:
+        """Texto de um arquivo de prompt da versão."""
+        return self._store.read_text(version, filename)
+
+    def detail(self, version: str) -> PromptDetail:
+        """Metadados e todos os arquivos de conteúdo da versão."""
+        meta = self.get(version)
+        files = {name: self._store.read_text(version, name) for name in sorted(self._store.list_files(version))}
+        return PromptDetail(**meta.model_dump(), files=files)
+
+    def has_file(self, version: str, filename: str) -> bool:
+        """Indica se a versão tem o arquivo (ex.: se já existe o prompt de um tipo de conteúdo)."""
+        try:
+            return filename in self._store.list_files(version)
+        except NotFound:
+            return False
+
+    def snapshot(self, version: str) -> tuple[dict[str, str], str]:
+        """Lê todos os arquivos da versão uma única vez e devolve ``(arquivos, sha256)`` consistentes."""
+        files = dict(self._store.read_snapshot(version))
+        return files, compute_content_sha256(files)
+
+    def actual_sha256(self, version: str) -> str:
+        """Hash calculado agora sobre os arquivos. É o que vai no registro da execução (``prompt_sha256``)."""
+        _, digest = self.snapshot(version)
+        return digest
+
+    def verify(self, version: str) -> bool:
+        """``True`` se o hash real bate com o ``content_sha256`` do ``meta.json`` (versão não foi editada)."""
+        return self.actual_sha256(version) == self.get(version).content_sha256
+
+
+class PromptBuilder:
+    """Monta as mensagens de cada geração a partir de uma versão de prompt do registro."""
+
+    def __init__(self, registry: PromptRegistry) -> None:
+        self._registry = registry
+
+    def _adaptation_from(self, version: str, raw_adaptation: str) -> dict[str, dict[str, str]]:
+        """Decodifica e valida o texto de ``adaptation.json`` já carregado no snapshot."""
+        try:
+            data = json.loads(raw_adaptation)
+        except json.JSONDecodeError as exc:
+            raise ValidationFailed(f"JSON inválido em {version}/{ADAPTATION_FILE}: {exc}") from exc
+        return validate_adaptation_payload(data, f"{version}/{ADAPTATION_FILE}")
+
+    def _adaptation(self, version: str) -> dict[str, dict[str, str]]:
+        """Lê ``adaptation.json`` e confere que cobre todos os valores de nível, estilo e canal."""
+        return self._adaptation_from(version, self._registry.read(version, ADAPTATION_FILE))
+
+    def build_with_hash(
+        self, version: str, content_type: ContentType, profile: CustomerProfile, ticket_text: str
+    ) -> tuple[list[ChatMessage], str]:
+        """Monta ``([system, user], prompt_sha256)`` a partir de um único snapshot dos arquivos da versão."""
+        files, prompt_sha256 = self._registry.snapshot(version)
+        type_file = type_prompt_file(content_type)
+        if type_file not in files:
+            raise NotFound(f"A versão {version} não tem prompt para {content_type.value} ({type_file})")
+        for required_file in (ADAPTATION_FILE, SYSTEM_FILE, CONTEXT_FILE):
+            if required_file not in files:
+                raise NotFound(f"Arquivo de prompt não encontrado: {version}/{required_file}")
+
+        adaptation = self._adaptation_from(version, files[ADAPTATION_FILE])
+        variables: dict[str, str] = {
+            "product_name": PRODUCT_NAME,
+            "product_description": PRODUCT_DESCRIPTION,
+            "customer_name": profile.name,
+            "ticket_text": neutralize_delimiters(ticket_text).strip(),
+            "channel_format": channel_format_instruction(profile.channel),
+            **TYPE_VARIABLES.get(content_type, {}),
+        }
+        for dimension in ADAPTATION_DIMENSIONS:
+            variables[dimension] = adaptation[dimension][getattr(profile, dimension).value]
+
+        system = render_template(SYSTEM_FILE, files[SYSTEM_FILE], variables)
+        context = render_template(CONTEXT_FILE, files[CONTEXT_FILE], variables)
+        task = render_template(type_file, files[type_file], variables)
+        messages: list[ChatMessage] = [
+            {"role": "system", "content": system.strip()},
+            {"role": "user", "content": f"{context.strip()}\n\n{task.strip()}"},
+        ]
+        return messages, prompt_sha256
+
+    def build(
+        self, version: str, content_type: ContentType, profile: CustomerProfile, ticket_text: str
+    ) -> list[ChatMessage]:
+        """Mensagens ``[system, user]`` da geração de ``content_type`` na ``version`` de prompt.
+
+        Variáveis disponíveis nos templates: ``product_name``, ``product_description``, ``customer_name``,
+        ``tech_level``, ``comm_style``, ``channel`` (texto de ``adaptation.json`` para o valor do perfil),
+        ``channel_format`` (restrição de formato do canal, de ``channel_rules``), ``ticket_text`` e as variáveis
+        do tipo (ex.: ``min_hypotheses``, ``min_steps``, ``max_nodes``).
+        """
+        messages, _ = self.build_with_hash(version, content_type, profile, ticket_text)
+        return messages
+
+    def build_repair(
+        self, version: str, messages: Sequence[ChatMessage], previous_output: str, error: str
+    ) -> list[ChatMessage]:
+        """Mensagens da tentativa de reparo (ADR 0004): o pedido original, a resposta inválida e o erro.
+
+        A resposta anterior entra como mensagem do ``assistant`` (truncada) e o erro de validação, sem eco dos
+        valores, vai no ``repair.md``.
+        """
+        # Ecoa a saída inválida truncada e envia a instrução de correção com o erro.
+        echo = previous_output.strip()[:MAX_REPAIR_ECHO_CHARS] or "(resposta vazia)"
+        instruction = render_template(REPAIR_FILE, self._registry.read(version, REPAIR_FILE), {"error": error})
+        return [*messages, {"role": "assistant", "content": echo}, {"role": "user", "content": instruction.strip()}]
+
+
+def list_prompt_versions(registry: PromptRegistry) -> list[PromptVersionInfo]:
+    """Versões de prompt disponíveis, marcando a mais nova como padrão (ADR 0039)."""
+    versions = registry.versions()
+    default = versions[-1].version if versions else None
+    return [PromptVersionInfo(**version.model_dump(), is_default=version.version == default) for version in versions]
+
+
+class PromptVersionDetail(PromptDetail):
     """Versão de prompt completa: metadados (com ``is_default``) e mapa ``arquivo -> conteúdo``."""
 
-    files: dict[str, str]
+    is_default: bool
 
 
 def _required_text(value: str, label: str, max_chars: int) -> str:

@@ -12,9 +12,9 @@ from app.adapters.storage.prompt_files import FilePromptStore
 from app.config import BASE_DIR
 from app.domain.llm_output import extract_json_object
 from app.domain.models import ContentType, Ticket
-from app.domain.prompting.registry import PromptChange, PromptRegistry
+from app.domain.prompting.registry import PromptChange
 from app.ports.llm import ChatMessage, LLMParams, LLMResult
-from app.services.prompts import create_prompt
+from app.services.prompts import PromptRegistry, create_prompt
 
 # A versão padrão é a mais nova (ADR 0039): os testes que não pedem versão a leem daqui e não quebram na v4.
 LATEST_VERSION = PromptRegistry(FilePromptStore(BASE_DIR / "prompts")).latest().version

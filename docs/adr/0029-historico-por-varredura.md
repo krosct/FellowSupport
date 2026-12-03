@@ -43,7 +43,7 @@ devolve.
 - **Contras**: Cada registro tem a saída e as mensagens enviadas ao modelo (dezenas de KB); 50 itens pesam
   centenas de KB para desenhar uma tabela.
 - **Custo**: Médio (tráfego e memória).
-- **Risco**: Baixo, mas desperdício evitável: a API devolve um resumo (`RunSummaryOut`) e o registro completo só em
+- **Risco**: Baixo, mas desperdício evitável: a API devolve um resumo (`RunSummary`) e o registro completo só em
   `GET /api/runs/{id}`.
 
 ## Decisão

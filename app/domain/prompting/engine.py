@@ -1,19 +1,20 @@
-"""Motor de prompts (ADR 0005): monta as mensagens de chat a partir de perfil, ticket, tipo e versão.
+"""Regras puras do motor de prompts (ADR 0005): validação e renderização dos templates de chat.
 
 Os textos moram em arquivos versionados (``prompts/<versão>/``) e são preenchidos com ``string.Template``. A
 lógica de adaptação ao perfil fica em dados (``adaptation.json``), não dentro dos templates. Montagem:
 
 - mensagem ``system``: ``system.md`` (persona, limites e defesa contra injeção, ADR 0022);
 - mensagem ``user``: ``context.md`` (perfil e ticket) seguido do prompt do tipo (ex.: ``diagnosis.md``).
+
+Quem monta as mensagens lendo pela porta é o ``PromptBuilder``, em ``services/prompts``.
 """
 
 import json
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from string import Template
 
-from app.domain.channel_rules import channel_format_instruction
-from app.domain.errors import NotFound, ValidationFailed
+from app.domain.errors import ValidationFailed
 from app.domain.models import (
     DIAGNOSIS_MAX_HYPOTHESES,
     DIAGNOSIS_MAX_MISSING_INFO,
@@ -21,8 +22,6 @@ from app.domain.models import (
     FLOW_LABEL_MAX_CHARS,
     FLOW_MAX_NODES,
     FLOW_MIN_NODES,
-    PRODUCT_DESCRIPTION,
-    PRODUCT_NAME,
     QUESTIONS_MAX,
     QUESTIONS_MIN,
     STEPS_MAX,
@@ -31,15 +30,12 @@ from app.domain.models import (
     CommStyle,
     Confidence,
     ContentType,
-    CustomerProfile,
     TechLevel,
 )
 from app.domain.prompting.registry import (
     PROMPT_FILE_MAX_CHARS,
-    PromptRegistry,
     is_valid_prompt_filename,
 )
-from app.ports.llm import ChatMessage
 
 # Arquivos fixos de cada versão. O prompt de cada tipo de conteúdo é ``<content_type>.md``.
 SYSTEM_FILE = "system.md"
@@ -66,7 +62,7 @@ MAX_REPAIR_ECHO_CHARS = 6000
 
 # Variáveis extras, por tipo de conteúdo, tiradas das constantes do schema (SSOT: o prompt e a validação
 # usam os mesmos números).
-_TYPE_VARIABLES: dict[ContentType, dict[str, str]] = {
+TYPE_VARIABLES: dict[ContentType, dict[str, str]] = {
     ContentType.DIAGNOSIS: {
         "min_hypotheses": str(DIAGNOSIS_MIN_HYPOTHESES),
         "max_hypotheses": str(DIAGNOSIS_MAX_HYPOTHESES),
@@ -95,7 +91,7 @@ REQUIRED_PROMPT_FILES: frozenset[str] = frozenset(
 
 _TYPE_FILE_VARIABLES: dict[str, frozenset[str]] = {
     type_prompt_file(content_type): BASE_TEMPLATE_VARIABLES | set(variables)
-    for content_type, variables in _TYPE_VARIABLES.items()
+    for content_type, variables in TYPE_VARIABLES.items()
 }
 
 
@@ -183,81 +179,3 @@ def validate_prompt_files(files: Mapping[str, str]) -> dict[str, str]:
             raise ValidationFailed(f"Placeholder desconhecido em {name}: {', '.join(unknown)}.")
 
     return normalized
-
-
-class PromptBuilder:
-    """Monta as mensagens de cada geração a partir de uma versão de prompt do registro."""
-
-    def __init__(self, registry: PromptRegistry) -> None:
-        self._registry = registry
-
-    def _adaptation_from(self, version: str, raw_adaptation: str) -> dict[str, dict[str, str]]:
-        """Decodifica e valida o texto de ``adaptation.json`` já carregado no snapshot."""
-        try:
-            data = json.loads(raw_adaptation)
-        except json.JSONDecodeError as exc:
-            raise ValidationFailed(f"JSON inválido em {version}/{ADAPTATION_FILE}: {exc}") from exc
-        return validate_adaptation_payload(data, f"{version}/{ADAPTATION_FILE}")
-
-    def _adaptation(self, version: str) -> dict[str, dict[str, str]]:
-        """Lê ``adaptation.json`` e confere que cobre todos os valores de nível, estilo e canal."""
-        return self._adaptation_from(version, self._registry.read(version, ADAPTATION_FILE))
-
-    def build_with_hash(
-        self, version: str, content_type: ContentType, profile: CustomerProfile, ticket_text: str
-    ) -> tuple[list[ChatMessage], str]:
-        """Monta ``([system, user], prompt_sha256)`` a partir de um único snapshot dos arquivos da versão."""
-        files, prompt_sha256 = self._registry.snapshot(version)
-        type_file = type_prompt_file(content_type)
-        if type_file not in files:
-            raise NotFound(f"A versão {version} não tem prompt para {content_type.value} ({type_file})")
-        for required_file in (ADAPTATION_FILE, SYSTEM_FILE, CONTEXT_FILE):
-            if required_file not in files:
-                raise NotFound(f"Arquivo de prompt não encontrado: {version}/{required_file}")
-
-        adaptation = self._adaptation_from(version, files[ADAPTATION_FILE])
-        variables: dict[str, str] = {
-            "product_name": PRODUCT_NAME,
-            "product_description": PRODUCT_DESCRIPTION,
-            "customer_name": profile.name,
-            "ticket_text": neutralize_delimiters(ticket_text).strip(),
-            "channel_format": channel_format_instruction(profile.channel),
-            **_TYPE_VARIABLES.get(content_type, {}),
-        }
-        for dimension in ADAPTATION_DIMENSIONS:
-            variables[dimension] = adaptation[dimension][getattr(profile, dimension).value]
-
-        system = render_template(SYSTEM_FILE, files[SYSTEM_FILE], variables)
-        context = render_template(CONTEXT_FILE, files[CONTEXT_FILE], variables)
-        task = render_template(type_file, files[type_file], variables)
-        messages: list[ChatMessage] = [
-            {"role": "system", "content": system.strip()},
-            {"role": "user", "content": f"{context.strip()}\n\n{task.strip()}"},
-        ]
-        return messages, prompt_sha256
-
-    def build(
-        self, version: str, content_type: ContentType, profile: CustomerProfile, ticket_text: str
-    ) -> list[ChatMessage]:
-        """Mensagens ``[system, user]`` da geração de ``content_type`` na ``version`` de prompt.
-
-        Variáveis disponíveis nos templates: ``product_name``, ``product_description``, ``customer_name``,
-        ``tech_level``, ``comm_style``, ``channel`` (texto de ``adaptation.json`` para o valor do perfil),
-        ``channel_format`` (restrição de formato do canal, de ``channel_rules``), ``ticket_text`` e as variáveis
-        do tipo (ex.: ``min_hypotheses``, ``min_steps``, ``max_nodes``).
-        """
-        messages, _ = self.build_with_hash(version, content_type, profile, ticket_text)
-        return messages
-
-    def build_repair(
-        self, version: str, messages: Sequence[ChatMessage], previous_output: str, error: str
-    ) -> list[ChatMessage]:
-        """Mensagens da tentativa de reparo (ADR 0004): o pedido original, a resposta inválida e o erro.
-
-        A resposta anterior entra como mensagem do ``assistant`` (truncada) e o erro de validação, sem eco dos
-        valores, vai no ``repair.md``.
-        """
-        # Ecoa a saída inválida truncada e envia a instrução de correção com o erro.
-        echo = previous_output.strip()[:MAX_REPAIR_ECHO_CHARS] or "(resposta vazia)"
-        instruction = render_template(REPAIR_FILE, self._registry.read(version, REPAIR_FILE), {"error": error})
-        return [*messages, {"role": "assistant", "content": echo}, {"role": "user", "content": instruction.strip()}]

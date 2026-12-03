@@ -92,6 +92,10 @@ class PromptStore(Protocol):
         """Conteúdo do ``meta.json`` da versão. Levanta ``NotFound`` ou ``ValidationFailed`` (JSON inválido)."""
         ...
 
+    def read_snapshot(self, version: str) -> dict[str, str]:
+        """Todos os arquivos de conteúdo da versão (``nome -> texto``), lidos de uma vez e de forma consistente."""
+        ...
+
 
 class EditablePromptStore(PromptStore, Protocol):
     """Armazenamento de versões de prompt: cria e remove pastas ``prompts/<versão>/`` (imutáveis)."""

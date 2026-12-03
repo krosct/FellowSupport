@@ -49,12 +49,11 @@ from app.domain.models import (
     RunRecord,
     RunTicket,
 )
-from app.domain.prompting.engine import PromptBuilder
-from app.domain.prompting.registry import PromptRegistry
 from app.ports.events import EVENT_GENERATION, EVENT_GENERATION_BATCH, NULL_EVENT_LOG, EventLog
 from app.ports.llm import ChatMessage, LLMClient, LLMParams, LLMResult, ReasoningMode, StructuredMode
 from app.ports.repositories import CacheStore, ProfileRepo, RunRepo, TicketRepo
 from app.services.clock import Clock, system_clock
+from app.services.prompts import PromptBuilder, PromptRegistry
 
 logger = logging.getLogger("fellowsupport.generators")
 

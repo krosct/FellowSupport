@@ -26,11 +26,10 @@ from app.domain.prompting.registry import (
     PROMPT_CHANGE_FIELD_MAX_CHARS,
     PROMPT_DESCRIPTION_MAX_CHARS,
     PROMPT_FILE_MAX_CHARS,
-    PromptRegistry,
-    PromptVersion,
 )
 from app.services.comparison import DEFAULT_COMPARISONS_LIMIT
 from app.services.history import DEFAULT_HISTORY_LIMIT, PAGE_SIZES
+from app.services.prompts import PromptRegistry
 
 
 class OptionMeta(BaseModel):
@@ -113,12 +112,6 @@ class AppMeta(BaseModel):
     deploy_mode: bool = False
 
 
-class PromptVersionInfo(PromptVersion):
-    """Versão de prompt (conteúdo do ``meta.json``) com a marca de versão padrão."""
-
-    is_default: bool
-
-
 def _options(enum_cls: type[LabeledEnum]) -> list[OptionMeta]:
     """Converte um enum em lista ``{value, label}`` preservando a ordem de declaração."""
     return [OptionMeta(value=item.value, label=item.label) for item in enum_cls]
@@ -162,25 +155,3 @@ def build_meta(
         admin_protected=admin_protected,
         deploy_mode=deploy_mode,
     )
-
-
-def list_prompt_versions(registry: PromptRegistry) -> list[PromptVersionInfo]:
-    """Versões de prompt disponíveis, marcando a mais nova como padrão (ADR 0039)."""
-    versions = registry.versions()
-    default = versions[-1].version if versions else None
-    return [PromptVersionInfo(**version.model_dump(), is_default=version.version == default) for version in versions]
-
-
-__all__ = [
-    "AppMeta",
-    "CriterionMeta",
-    "EnumsMeta",
-    "LimitsMeta",
-    "LlmInfoMeta",
-    "OptionMeta",
-    "PromptVersionInfo",
-    "RubricMeta",
-    "ScaleMeta",
-    "build_meta",
-    "list_prompt_versions",
-]

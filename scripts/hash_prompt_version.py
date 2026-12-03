@@ -10,7 +10,8 @@ import sys
 
 from app.adapters.storage.prompt_files import FilePromptStore
 from app.config import BASE_DIR
-from app.domain.prompting.registry import META_FILE, PromptRegistry
+from app.domain.prompting.registry import META_FILE
+from app.services.prompts import PromptRegistry
 
 # Valor de espaço reservado aceito como "ainda não calculado".
 EMPTY_HASH = ""

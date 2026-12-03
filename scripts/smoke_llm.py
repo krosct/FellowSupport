@@ -30,9 +30,8 @@ from app.config import Settings
 from app.domain.errors import DomainError
 from app.domain.llm_output import format_validation_error
 from app.domain.models import ContentType, Diagnosis
-from app.domain.prompting.engine import PromptBuilder
-from app.domain.prompting.registry import PromptRegistry
 from app.ports.llm import LLMParams, ReasoningMode
+from app.services.prompts import PromptBuilder, PromptRegistry
 
 EXIT_OK, EXIT_FAILED, EXIT_BLOCKED = 0, 1, 2
 

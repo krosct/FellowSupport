@@ -98,8 +98,8 @@ from app.services.history import (
     list_runs,
     summarize_run,
 )
-from app.services.meta import build_meta, list_prompt_versions
-from app.services.prompts import create_prompt, delete_prompt, get_prompt
+from app.services.meta import build_meta
+from app.services.prompts import create_prompt, delete_prompt, get_prompt, list_prompt_versions
 
 # Flag que confirma a substituição de entradas do cache quando ``--no-cache`` as trocaria (ADR 0036).
 CONFIRM_REPLACE_FLAG = "--confirm-replace"
